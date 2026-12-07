@@ -55,13 +55,29 @@ def encode_slot(start: time, end: time) -> int:
     return (start.hour * 100 + start.minute) * 10000 + end.hour * 100 + end.minute
 
 
+def slots_from_cloud(controls: dict | None) -> list[int] | None:
+    """The 14 slot values from a cloud /api/client/<stove>/status controls dict, None if missing."""
+    controls = controls or {}
+    values: list[int] = []
+    for day in _DAY_NAMES:
+        for n in range(1, SLOTS_PER_DAY + 1):
+            raw = controls.get(f"heatingTime{day}{n}")
+            if raw is None:
+                return None
+            try:
+                values.append(int(raw))
+            except (TypeError, ValueError):
+                return None
+    return values
+
+
 def slots_from_state(data: dict | None) -> list[int] | None:
-    """The 14 slot values of an /api/state answer, None while the stove has not given them."""
+    """The 14 slot values of an /api/state or cloud status answer, None while the stove has not given them."""
     positions = (data or {}).get("controls_pos") or []
-    if len(positions) < FIRST_SLOT_POSITION + SLOT_COUNT:
-        return None
-    values = positions[FIRST_SLOT_POSITION : FIRST_SLOT_POSITION + SLOT_COUNT]
-    return [v if isinstance(v, int) and not isinstance(v, bool) else 0 for v in values]
+    if len(positions) >= FIRST_SLOT_POSITION + SLOT_COUNT:
+        values = positions[FIRST_SLOT_POSITION : FIRST_SLOT_POSITION + SLOT_COUNT]
+        return [v if isinstance(v, int) and not isinstance(v, bool) else 0 for v in values]
+    return slots_from_cloud((data or {}).get("controls"))
 
 
 HA_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
