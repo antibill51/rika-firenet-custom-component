@@ -1493,7 +1493,10 @@ class RikaFirenetStove:
         if self._state and 'sensors' in self._state and 'inputBoardTemperature' in self._state['sensors']:
             value = self._state['sensors']['inputBoardTemperature']
             try:
-                return float(value)
+                temp = float(value)
+                if not self._coordinator.is_local_mode():
+                    temp = round(temp * 10, 1)
+                return temp
             except (ValueError, TypeError):
                 _LOGGER.warning(f"Invalid inputBoardTemperature value for {self._id}: {value}")
                 return None
